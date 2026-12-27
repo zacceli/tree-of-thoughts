@@ -1,14 +1,5 @@
 # Tree of Thoughts in the Game of 24
 
-CMP5103 reproduction project. Work in progress.
+[Read the final report](https://zacceli.github.io/tree-of-thoughts/) · [Download experiment.zip](experiment.zip)
 
-Edit report.md and rebuild the website from this folder.
-
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-report.txt
-.venv/bin/python build.py
-open index.html
-```
-
-Commit both the Markdown source and generated index.html. GitHub Pages should serve main from the repository root. Experiment commands will be documented as the implementation progresses.
+Extract the archive and follow Section 7 to verify the 69 reported trials. Edit report.md and run python3 build.py with requirements-report.txt installed to rebuild the page.
