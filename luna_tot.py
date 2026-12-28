@@ -1,12 +1,10 @@
-from google import genai
+from luna_client import generate
 from dotenv import load_dotenv
 from fractions import Fraction
 from validator import validate_answer
 from hybrid import evaluate_two_numbers
 
 load_dotenv()
-
-client = genai.Client()
 
 
 def create_initial_state(numbers: list[int]):
@@ -22,25 +20,16 @@ def create_initial_state(numbers: list[int]):
 def generate_thoughts(state):
 
     available_numbers = " ".join(str(n) for n in state["numbers"])
-    prompt = f"""
-    You are given the following numbers: {available_numbers}.
-    Propose five possible arithmetic operations (addition, subtraction, multiplication, or division) that combine only two of these numbers. Do not use the result from the operation in subsequent operations.
-    Provide one operation per line in the format: "a operator b = result".
-    Each proposed operation must be distinct.
-    Treat each operation as an independent possibility.
-    Do not use a number twice in one operation unless it appears twice in the input.
-    Do not divide by zero.
-    Use only the symbols +, -, *, and /.
-    Represent fractions using a/b notation, such as 3/2.
-    Do not use Python's Fraction() notation.
-    Do not include any additional commentary or explanations.
-    """
+    prompt = f"""Game of 24. Available values: {available_numbers}
+Aim to reach exactly 24 using each available value once in the eventual solution.
+Propose up to five distinct independent first moves. Prefer moves that leave a way to reach 24.
+Use exactly two available entries per move. Never reuse a result across lines.
+With only two entries, put a move making 24 first if possible. Try both orders for subtraction and division.
+Use + - * / only. No division by zero. Use exact fractions like 3/2 without spaces inside them.
+Return only equations, one per line, with spaces as in a + b = c. No labels or explanations."""
 
-    response = client.models.generate_content(
-        model="gemini-3.1-flash-lite",
-        contents=prompt
-        )
-    return (response.text or "").strip().splitlines()
+    response = generate(prompt, proposal=True)
+    return response.strip().splitlines()
 
 def parse_thought(thought):
     parts = thought.split()
@@ -124,11 +113,8 @@ def evaluate_state(state):
     Parentheses are allowed, and intermediate results may be fractions.
     Return exactly one lowercase word: sure, maybe, or impossible.
     """
-    response = client.models.generate_content(
-        model="gemini-3.1-flash-lite",
-        contents=prompt
-        )
-    evaluation = (response.text or "").strip().lower()
+    response = generate(prompt)
+    evaluation = response.strip().lower()
 
     scores = {
         "sure": 20,

@@ -1,10 +1,10 @@
-from google import genai
+from luna_client import generate
 from dotenv import load_dotenv
 from validator import validate_answer
 
 load_dotenv()
 
-client = genai.Client()
+
 
 examples = """
 Input numbers: [4, 4, 6, 8]
@@ -67,12 +67,7 @@ def solve_cot(numbers: list[int]):
     Steps:
     """
 
-    response = client.models.generate_content(
-            model="gemini-3.1-flash-lite",
-            contents=prompt
-        )
-    
-    raw_response = (response.text or "").strip()
+    raw_response = generate(prompt).strip()
     answer = raw_response.splitlines()[-1] if raw_response else ""
     
     is_correct = validate_answer(numbers, answer)

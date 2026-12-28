@@ -1,22 +1,23 @@
 ## 1. Summary and scorecard
 
-This project investigates the effectiveness of Tree of Thoughts (ToT) in comparison with Input-Output (IO) and Chain of Thought (CoT) prompting on the Game of 24. A scaled-down reproduction of the original experiment conducted by Yao et al. (2023) was implemented using Gemini 3.5 Flash-Lite. A hybrid state evaluation approach was also investigated to determine whether mathematical verification could improve evaluation reliability and reduce API consumption.
+The objective of this experiment was to investigate the effectiveness of Tree of Thoughts (ToT) in comparison with Input-Output (IO) and Chain of Thought (CoT) prompting in the Game of 24. We used GPT-6 Luna to test six approaches on 94 puzzles and repeated the experiment three times.
 
-**Tree of Thoughts with breadth 2 solved four of nine trials. Chain of Thought solved three.** The difference was one trial across three puzzles, and the outcome varied by seed.
+Zero-shot IO achieved the highest success rate of **76.95%**, while increasing the search breadth of ToT from 1 to 5 improved its success rate from 58.16% to 64.89%.
 
-| Claim | Yao et al. (2023) | Main experiment | Assessment |
+| Claim tested | Original study or extension | GPT-6 Luna | Outcome |
 |---|---|---|---|
-| Wider ToT outperforms CoT | 74% vs 4% | 44.44% vs 33.33% | Same direction at a different breadth |
-| Increasing breadth improves success | 45% to 74% | 0% to 44.44% | Same direction from 1 to 2 |
-| ToT at breadth 1 outperforms CoT | 45% vs 4% | 0% vs 33.33% | Opposite direction |
+| ToT at breadth 5 outperforms CoT | 74% vs 4% | 64.89% vs 70.57% | Not reproduced |
+| Increasing breadth from 1 to 5 improves success | 45% to 74% | 58.16% to 64.89% | Partly reproduced |
+| ToT at breadth 1 outperforms CoT | 45% vs 4% | 58.16% vs 70.57% | Not reproduced |
+| Hybrid evaluation reduces API calls at breadth 5 | Our extension | 60.47% fewer calls | Supported |
 
-[Download the code, data and saved responses](experiment.zip) · [View the results chart](success.svg)
+[Download code, data and saved responses](experiment.zip) · [View the chart](success.svg)
 
 ## 2. Method explained
 
-### 2.1 Background and Motivation
+### 2.1 Background and motivation
 
-Large language models (LLMs) are deep learning systems trained on large volumes of text to understand, summarize, translate, and generate human-like language. They generate responses by predicting the next token based on the preceding context and patterns learned during training. Chain of Thought (CoT) prompting can support reasoning by introducing intermediate steps when solving problems. However, a limitation of this approach is that it follows a single reasoning path per attempt, meaning that an incorrect intermediate step can affect the final result.
+Large language models (LLMs) are deep learning systems trained on large volumes of text to understand, summarize, translate, and generate human-like language. They generate responses by predicting the next token based on the preceding context and patterns learned during training. In conventional Chain of Thought prompting, the model is asked to provide intermediate steps. An error in one step can affect subsequent calculations. Although the model may correct itself, the prompt does not explicitly maintain and compare several alternative solutions.
 
 To address this limitation, Yao et al. (2023) introduced Tree of Thoughts (ToT), which allows language models to explore multiple reasoning paths, evaluate intermediate states, and discard less promising alternatives. The objective of this project is to investigate the effectiveness of ToT at different search breadths compared with CoT using the Game of 24.
 
@@ -37,7 +38,7 @@ The final expression is **(3 × 4) + (6 × 2) = 24**.
 
 The Game of 24 is suitable for this experiment because it requires arithmetic reasoning, planning, and the exploration of different possible solutions. An incorrect choice of operation at an early stage may prevent the model from reaching a valid solution.
 
-### 2.3 Input-Output Prompting
+### 2.3 Input-output prompting
 
 Input-Output (IO) prompting was used as a baseline in this experiment. The language model is provided with a prompt and instructed to generate a direct answer without explicitly showing intermediate calculations. This allows us to evaluate its performance when intermediate reasoning steps are not requested.
 
@@ -53,17 +54,19 @@ Chain of Thought (CoT) prompting extends Input-Output prompting by introducing i
 
 For the same puzzle, the model can show how it obtained both values of 12 before adding them, as in the example above.
 
-However, a limitation of CoT prompting is that it follows a single sequence of reasoning steps per attempt. An incorrect decision at an early stage may influence subsequent calculations and prevent the model from reaching a valid solution.
+For example, if the model starts by adding 2 and 3, it is left with 4, 5 and 6. It can still calculate 5 × 6 − 4, but the result is 26. A correct intermediate calculation does not guarantee that the remaining numbers can be combined to produce 24.
 
 ### 2.5 Tree of Thoughts
 
-Yao et al. (2023) proposed Tree of Thoughts (ToT) to address the limitations of large language models when solving complex reasoning, planning and decision-making problems. ToT addresses the limitations of Chain of Thought by allowing the language model to explore multiple possible reasoning paths towards a solution.
+Yao et al. (2023) proposed Tree of Thoughts to allow a language model to explore several ways of solving a problem. In the Game of 24, the main question at each stage is whether the remaining numbers can still be combined to obtain 24.
 
 The framework combines language models with classical artificial intelligence search algorithms, such as Breadth-First Search (BFS) and Depth-First Search (DFS). The language model generates and evaluates intermediate states, while the search algorithm determines which reasoning paths should be explored further. Less promising paths can be discarded to reduce computational costs.
 
-In the Game of 24, a thought represents a single arithmetic operation, while a state represents the remaining numbers and the sequence of operations performed to reach that state.
+A thought represents one arithmetic operation. The state records the remaining numbers and how they were obtained. For instance, multiplying 3 by 4 changes the state from [2, 3, 4, 6] to [2, 6, 12]. We keep the expression (3 × 4) alongside 12 so that the final solution can be written using the original numbers.
 
-### 2.6 Claims to Reproduce
+The search breadth determines how many states we retain after each level. Suppose the model proposes both 2 + 3 and 3 × 4. If it ranks the first move higher and we keep only one state, we lose the second option. Keeping both allows us to explore [2, 6, 12], where multiplying 2 by 6 gives another 12. Adding the two values gives 24. This is how a wider search can help when the model assigns an incorrect score to a useful move.
+
+### 2.6 Claims to reproduce
 
 This project focuses on reproducing selected findings from Table 2 of Yao et al. (2023). The original study reported that Tree of Thoughts achieved a success rate of 74% on the Game of 24, compared with 4% achieved by Chain of Thought prompting. The study also demonstrated that increasing the search breadth from one to five improved the success rate from 45% to 74%.
 
@@ -73,19 +76,19 @@ The objective of this reproduction is to investigate whether similar performance
 
 ### 3.1 Dataset
 
-We used the [authors’ Game of 24 dataset](https://github.com/princeton-nlp/tree-of-thought-llm/blob/master/src/tot/data/24/24.csv). We selected ranks 901–1000 and sampled from ranks 906–999 after excluding development puzzles and a demonstration.
+We used the [authors’ Game of 24 dataset](https://github.com/princeton-nlp/tree-of-thought-llm/blob/master/src/tot/data/24/24.csv). From the original 100 puzzles ranked 901–1000, we excluded five used for development (901–905) and one included in the solved examples (1000). This left 94 distinct puzzles, ranks 906–999. We used all 94 in each repetition. We had already tried some of these puzzles during development.
 
 ### 3.2 Search and evaluation
 
-We ran all five methods on the same puzzles and seeds. The diagram shows two branches from a development run. The model gave both pairs the highest score, although only one could reach 24.
+Each move combines two available numbers into one. After three moves, only one number remains. The example below illustrates how two legal first moves can lead to different outcomes.
 
-![Two branches start from 2, 3, 4 and 6. One reaches 6 and 5/4 and fails. The other reaches 12 and 12 and succeeds.](branches.svg)
+![Starting from 2, 3, 4 and 6, one branch leaves 6 and 5/4 while the other reaches 12 and 12.](branches.svg)
 
 ### 3.3 Answer validation
 
-After the LLM generates an answer, it is necessary to verify whether the answer satisfies the rules of the Game of 24. We use Python’s regular expression module (re) to extract the numbers from the generated expression. The extracted numbers and the original numbers are sorted and compared to ensure that each number is used exactly once. The Abstract Syntax Tree (ast) module is then used to represent the expression as a tree of nodes. We loop through these nodes to check whether all arithmetic operations are permitted. A recursive function is then used to evaluate the expression and determine whether the result equals 24. The Fraction class from Python’s fractions module is used to prevent floating-point precision errors. Invalid syntax and division by zero are handled using try-except blocks.
+We used Python’s regular expression module to extract the numbers from each expression. We sorted and compared them with the original input to check that each number appeared the required number of times. We then used the Abstract Syntax Tree (AST) module to identify the operations in the expression. After checking that all operations were allowed, we evaluated the expression recursively using fractions to avoid rounding errors. We rejected invalid syntax and division by zero.
 
-Table 1. Examples of valid and invalid expressions for the input numbers [2, 3, 4, 6].
+Examples of valid and invalid expressions for [2, 3, 4, 6].
 
 | Generated expression | Result | Validity | Explanation |
 |---|---|---|---|
@@ -97,176 +100,169 @@ Table 1. Examples of valid and invalid expressions for the input numbers [2, 3, 
 | `(6 + 4 - 2) * 3)` | — | Invalid | The expression contains a syntax error. |
 | `6 / (4 - 2 - 3)` | −6 | Invalid | The result does not equal 24. |
 
-As shown in Table 1, obtaining a result of 24 alone is insufficient. The generated expression must also satisfy all the rules of the game.
+An expression such as 6 × 4 gives 24 but fails validation because it leaves out 2 and 3.
 
-3.4 Input-Output Prompting Implementation
+### 3.4 Input-output prompting
 
-We read the input numbers from a CSV file and used Gemini 3.5 Flash-Lite for the main experiment. Five-shot IO used five worked examples adapted from the [authors’ prompts](https://github.com/princeton-nlp/tree-of-thought-llm/blob/master/src/tot/prompts/game24.py). Zero-shot IO omitted these examples. We saved the original responses in JSON files and recorded the last non-empty line, validation result, API time and token count in a CSV file.
+Zero-shot IO gave GPT-6 Luna the rules and four numbers. Five-shot IO added five solved examples adapted from the [authors’ prompts](https://github.com/princeton-nlp/tree-of-thought-llm/blob/master/src/tot/prompts/game24.py). Both prompts requested only the final expression. We extracted the last non-empty line of each completed response.
 
-### 3.5 Chain of Thought Implementation
+### 3.5 Chain of Thought
 
-For the implementation of Chain of Thought (CoT), the Input-Output (IO) prompt was modified to instruct the language model to solve each puzzle using three intermediate arithmetic steps. The same language model and five example puzzles were used to maintain consistency between both methods. However, each example was extended to include intermediate calculations and the remaining numbers available after each arithmetic operation. The final expression was extracted using the same approach as the IO implementation. To ensure a fair comparison, both methods were evaluated based on the correctness of their final expressions, since CoT explicitly requires the generation of intermediate steps.
+We used the same five example puzzles and added the calculations and remaining numbers after each move. We asked for three arithmetic steps followed by a final expression. As with IO, we scored only the last non-empty line. A correct final answer did not establish that every intermediate step was correct.
 
-### 3.6 Tree of Thoughts Implementation
+### 3.6 Tree of Thoughts
 
-For the implementation of Tree of Thoughts (ToT), each state was represented as a Python dictionary containing the remaining numbers, the mathematical expressions used to obtain these numbers, the history of arithmetic operations performed, and an evaluation score representing how promising the state was.
+For the implementation of ToT, we represented each state as a Python dictionary containing the remaining numbers, their corresponding expressions, the steps taken and the evaluation score. We asked GPT-6 Luna to propose up to five independent arithmetic operations that could lead to 24. We checked each operation before creating a new state.
 
-At each search level, the remaining numbers in each state were passed to the language model to generate five independent arithmetic operations. The generated operations were then parsed and mathematically verified to ensure that the operands were available, the calculations were correct, and the operations followed the rules of the game. Each valid operation produced a new state, while the original state remained unchanged.
+We implemented breadth-limited breadth-first search (BFS) with a maximum depth of three. After the first and second operations, we evaluated each candidate once. We assigned scores of 20, 1 and 0.001 to “sure”, “maybe” and “impossible”, respectively. We retained up to the highest-scoring *b* states across all paths. After the third operation, we passed any expression that produced 24 to the validator.
 
-The resulting intermediate states were evaluated by the language model using three labels, namely, "sure," "maybe," and "impossible." These labels were assigned numerical scores of 20, 1, and 0.001, respectively, following the original authors’ implementation. While the original study sampled three judgments per candidate, our implementation evaluated each candidate once to reduce computational costs and API requests.
+### 3.7 Differences from the original study
 
-A breadth-first search (BFS) algorithm with a maximum depth of three was implemented to explore the generated states. At each intermediate level, candidates were ranked according to their evaluation scores, and the highest-scoring b candidates were retained for further exploration. The remaining candidates were discarded. Once a state contained a single number equal to 24, its corresponding mathematical expression was passed to the validation function to ensure that all the original input numbers were used correctly and that the expression satisfied the rules of the game.
-
-Table 2. Main parameters used in the Tree of Thoughts implementation.
-
-| Parameter | Value |
-|---|---|
-| Language model | Gemini 3.5 Flash-Lite (main) |
-| Search algorithm | Breadth-First Search |
-| Maximum search depth | 3 |
-| Requested thoughts per state | 5 |
-| Search breadth (b) | 1 and 2 |
-| Evaluations per intermediate candidate | 1 |
-| Sure score | 20 |
-| Maybe score | 1 |
-| Impossible score | 0.001 |
-| Arithmetic representation | Python Fraction |
-| Target value | 24 |
-
-### 3.7 Implementation Decisions
-
-Due to API limitations and computational costs, Gemini 3.5 Flash-Lite was selected as the language model for the main experiments instead of GPT-4, which was used in the original study. The test dataset was reduced from 100 puzzles to four randomly selected puzzles. The five puzzles used during preliminary testing were excluded from the selection. Puzzle 1000 was also excluded because it appeared in the solved examples provided to the model, which could introduce data leakage.
-
-The search breadth was reduced from five to two, while a search breadth of one was retained for comparison. Each intermediate candidate was evaluated once instead of three times, as performed in the original study. These modifications were made to reduce the number of API requests required.
-
-For the IO and CoT implementations, the final expression was extracted from the last non-empty line of the generated response to maintain a consistent evaluation procedure. Three random seeds (42, 123, and 2026) were selected to account for variations in model responses.
-
-During preliminary experiments, intermediate fractional values were passed to the language model using Python’s Fraction representation. This caused the model to generate arithmetic operations in a format that was incompatible with our parser. To resolve this issue, fractional values were converted into standard mathematical notation before being passed to the model. The prompt was also modified to explicitly request fractions in an a/b format.
-
-**Table 3. Main design differences**
-
-| Parameter | Original study | Our implementation |
+| Setting | Yao et al. (2023) | Our experiment |
 |---|---|---|
-| Language model | GPT-4 | Gemini 3.5 Flash-Lite |
-| Test puzzles | 100 | 3 matched, 4 sampled |
-| Search breadth | 1, 5 | 1, 2 |
-| Evaluations per candidate | 3 | 1 |
-| Maximum search depth | 3 | 3 |
-| Solved demonstrations for five-shot methods | 5 | 5 |
+| Model | GPT-4 | GPT-6 Luna |
+| Puzzles | 100 | 94 |
+| Search breadth | 1 and 5 | 1 and 5 |
+| Search depth | 3 | 3 |
+| Judgments per intermediate candidate in standard ToT | 3 | 1 |
+| IO and CoT attempts per puzzle | 10 | 3 |
+
+We reduced the number of evaluations and repetitions to limit API costs. We used the same search breadths as the original study.
 
 ### 3.8 Experimental setup
 
-We used seed 5103 to select ranks 960, 930, 954 and 976. The model seeds were 42, 123 and 2026. The main model reached its daily request limit during rank 976. We excluded its three completed baseline runs for that puzzle and tested rank 976 separately with Gemini 3.1 Flash-Lite.
+We ran each of the six methods on the same 94 puzzles three times, giving 1,692 trials. We used a random seed of 5103 to shuffle the puzzle order once. We did not set a model sampling seed. The three repetitions measure variation between runs, but they do not meet the requirement for three specified random seeds.
+
+| Parameter | Setting |
+|---|---|
+| Output limit | 1,024 tokens per request |
+| Reasoning effort | Disabled for move generation, default for other requests |
+| Proposed operations | Up to five per state |
+| Solved examples | Zero for zero-shot IO, five for five-shot IO and CoT |
+| State scores | Sure = 20, maybe = 1, impossible = 0.001 |
+
+### 3.9 Implementation decisions
+
+The following decisions specify how we handled cases that can affect the results.
+
+1. [Repeated numbers](https://github.com/zacceli/tree-of-thoughts/blob/main/luna_tot.py#L47-L103). We removed each operand and its corresponding expression by position. This allowed us to distinguish two occurrences of the same value.
+2. [Equal scores and unexpected labels](https://github.com/zacceli/tree-of-thoughts/blob/main/luna_tot.py#L104-L141). We assigned unexpected labels the same score as “maybe”. Candidates with equal scores retained their original order.
+3. [Output limit and reasoning effort](https://github.com/zacceli/tree-of-thoughts/blob/main/luna_client.py#L10-L21). During development, some requests reached the limit before returning a move. We disabled extra reasoning for move generation in all three reported runs.
+4. [Incomplete responses](https://github.com/zacceli/tree-of-thoughts/blob/main/run_luna.py#L75-L86). We treated incomplete responses as empty. A search could still succeed through another branch. A trial without a valid final answer counted as a failure.
+5. [Final validation](https://github.com/zacceli/tree-of-thoughts/blob/main/luna_tot.py#L143-L176). We checked all completed candidates for a valid solution before returning failure.
 
 ## 4. Experimental results
 
-### 4.1 Evaluation metrics
+### 4.1 Scoring
 
-The primary evaluation metric used in this experiment was the success rate, consistent with the original study. A puzzle was considered successfully solved if the generated mathematical expression produced exactly 24 and used all four input numbers exactly once while following the permitted arithmetic operations.
+Success rate equals the number of valid final expressions divided by all trials for a method, multiplied by 100. Missing answers counted as failures. The 282 trials per method represent three attempts on each of 94 puzzles.
 
-**Success rate = (valid solutions ÷ completed trials) × 100.** We also recorded request counts, tokens and API time.
+### 4.2 Performance across three passes
 
-### 4.2 Performance comparison
+![Zero-shot IO led at 76.95%, followed by five-shot IO and CoT. Standard ToT reached 64.89% at breadth 5.](success.svg)
 
-![Main success rates for the five methods](success.svg)
+| Method | Pass 1 | Pass 2 | Pass 3 | Solved / 282 | Success | SD (pp) | Calls | Est. USD |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Zero-shot IO | 69 | 72 | 76 | 217 | 76.95% | 3.74 | 282 | 0.0679 |
+| Five-shot IO | 68 | 66 | 74 | 208 | 73.76% | 4.43 | 282 | 0.0692 |
+| Five-shot CoT | 62 | 70 | 67 | 199 | 70.57% | 4.30 | 282 | 0.1054 |
+| ToT (b = 1) | 50 | 67 | 47 | 164 | 58.16% | 11.47 | 3611 | 0.3804 |
+| ToT (b = 5) | 61 | 58 | 64 | 183 | 64.89% | 3.19 | 11375 | 0.7937 |
+| Hybrid ToT (b = 5) | 55 | 55 | 60 | 170 | 60.28% | 3.07 | 4497 | 0.4019 |
 
-**Table 4. Main results for Gemini 3.5 Flash-Lite**
-
-| Method | Seed 42 | Seed 123 | Seed 2026 | Solved | Success | SD (pp) | Calls | Tokens | Mean API time per trial (s) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Zero-shot IO | 0 | 0 | 0 | 0/9 | 0.00% | 0.00 | 9 | 1007 | 1.83 |
-| Five-shot IO | 0 | 0 | 0 | 0/9 | 0.00% | 0.00 | 9 | 2480 | 0.92 |
-| Five-shot CoT | 1 | 1 | 1 | 3/9 | 33.33% | 0.00 | 9 | 8092 | 2.58 |
-| ToT (b = 1) | 0 | 0 | 0 | 0/9 | 0.00% | 0.00 | 117 | 18768 | 20.71 |
-| ToT (b = 2) | 0 | 3 | 1 | 4/9 | 44.44% | 50.92 | 180 | 28996 | 22.95 |
-
-The seed columns show the number of puzzles solved. SD is the sample standard deviation of success rates across seeds, in percentage points. API time covers successful requests and excludes deliberate pauses and failed attempts. The table excludes development runs.
-
-ToT with breadth 2 solved four trials, one more than CoT. CoT solved rank 930 with every seed. ToT with breadth 2 solved all three puzzles with seed 123 and only rank 960 with seed 2026. It solved none with seed 42. We did not test the original paper’s breadth of 5.
+Zero-shot IO solved the most puzzles in all three repetitions. Each pass column shows the number solved out of 94. The overall success rate is the mean of the three pass rates. SD is the sample standard deviation of the three pass success rates, in percentage points. We calculated differences before rounding. The 20,329 requests used 2,945,723 input and 3,047,937 output tokens. At the [standard GPT-6 Luna rates](https://developers.openai.com/api/docs/models/gpt-6-luna) of $0.10 and $0.50 per million tokens respectively, the three passes cost an estimated **$1.82**. This excludes development runs.
 
 ### 4.3 Comparison with the original study
 
-| Method | Original study, Table 2 | Main experiment |
+| Method | Original Table 2 | Our results |
 |---|---:|---:|
-| Five-shot IO | 7.3% | 0% |
-| Five-shot CoT | 4% | 33.33% |
-| ToT (b = 1) | 45% | 0% |
-| ToT (b = 2) | — | 44.44% |
-| ToT (b = 5) | 74% | — |
+| Five-shot IO | 7.3% | 73.76% |
+| Five-shot CoT | 4% | 70.57% |
+| ToT (b = 1) | 45% | 58.16% |
+| ToT (b = 5) | 74% | 64.89% |
 
-The reproduced results differed from those reported in the original study. However, increasing the search breadth improved the observed success rate in both experiments. Direct numerical comparisons are limited by differences in the language model, dataset size, sampling frequency and search breadth.
+Increasing the search breadth improved the overall success rate of ToT by 6.74 percentage points. However, in the second repetition, ToT solved 67 puzzles at breadth 1 and 58 at breadth 5. The improvement was therefore inconsistent across repetitions.
+
+### 4.4 Completion rates for IO and CoT
+
+| Method | Returned answer | Completion | Correct among returned answers |
+|---|---:|---:|---:|
+| Zero-shot IO | 236/282 | 83.69% | 217/236 (91.95%) |
+| Five-shot IO | 233/282 | 82.62% | 208/233 (89.27%) |
+| Five-shot CoT | 204/282 | 72.34% | 199/204 (97.55%) |
+
+All 46 missing zero-shot, 49 missing five-shot IO and 78 missing CoT answers came from incomplete requests that reached 1,024 output tokens. On the 189 puzzle and pass combinations where both zero-shot IO and CoT returned answers, CoT solved 184 and zero-shot solved 176. This subset excludes trials where either method failed to finish. Search methods return an expression only after validation, so their return rates have a different meaning.
+
+### 4.5 Analysis of failed searches
+
+We replayed failed trials and checked which intermediate states could still reach 24 using exact arithmetic. We counted the first stage at which no solvable path remained. This diagnostic did not influence the original search.
+
+| First point of failure | ToT (b = 1) | ToT (b = 5) | Hybrid (b = 5) |
+|---|---:|---:|---:|
+| No solvable first move among valid proposals | 62 | 53 | 65 |
+| Selection removed all solvable openings | 6 | 0 | 0 |
+| No solvable pair among second moves | 43 | 43 | 43 |
+| Selection removed all solvable pairs | 4 | 0 | 0 |
+| Final move missed | 3 | 3 | 4 |
+| **Total failures** | **118** | **99** | **112** |
 
 ## 5. Hybrid evaluation
 
-### 5.1 Extension Methodology
+### 5.1 Method and expectation
 
-During the search for rank 960, the model marked [10, 14] as impossible and the search discarded it. Adding the two numbers gives 24. This example illustrates why we tested a hybrid evaluation method.
+During the implementation of ToT, we observed that a pair of numbers could be checked directly using basic arithmetic. We therefore expected a hybrid evaluation method to reduce the number of API calls and prevent incorrect evaluations at this stage.
 
-To address this limitation, a hybrid evaluation approach was implemented. The language model was retained for evaluating states containing three numbers, while states containing two numbers were evaluated mathematically using Python. The function checks up to six possible arithmetic calculations, including addition, multiplication, subtraction, reverse subtraction, division and reverse division. If any valid calculation produces 24, the state is assigned a score of 20. Otherwise, it is assigned a score of 0.001.
+We retained GPT-6 Luna for proposing operations and evaluating states containing three numbers. When two numbers remained, we used [a Python function](https://github.com/zacceli/tree-of-thoughts/blob/main/hybrid.py#L3-L17) to check addition, multiplication, subtraction and division. We checked both orders for subtraction and division and excluded division by zero. We assigned a score of 20 if any operation produced 24 and 0.001 otherwise. We excluded the “maybe” label because every possible operation could be checked directly.
 
-The hybrid approach was expected to improve state evaluation accuracy and reduce computational costs by eliminating the need for additional API requests when evaluating two-number states.
+### 5.2 Cost and accuracy
 
-### 5.2 Checking the two-number evaluations
-
-We checked 135 two-number evaluations from the main ToT trials against exact arithmetic. The model correctly identified 5 of 11 solvable cases and 110 of 124 unsolvable cases. It rejected 6 solvable cases and accepted 14 unsolvable cases. Overall agreement was 115/135 (85.19%). These counts include repeated pairs. This check measures how accurately the model scored intermediate states.
-
-### 5.3 Supplementary experiment
-
-We tested rank 976 (1, 3, 7, 10) separately with Gemini 3.1 Flash Lite. Each seed represents one attempt at the same puzzle. We added breadth 3 as an exploratory comparison. The hybrid method uses exact arithmetic to score two-number states and still asks Gemini to propose the final operation.
-
-| Method | Seed 42 | Seed 123 | Seed 2026 | Solved | Success | SD (pp) | Calls | Tokens | Mean API time per trial (s) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Zero-shot IO | 0 | 1 | 0 | 1/3 | 33.33% | 57.74 | 3 | 366 | 0.64 |
-| Five-shot IO | 0 | 0 | 0 | 0/3 | 0.00% | 0.00 | 3 | 836 | 0.68 |
-| Five-shot CoT | 1 | 0 | 1 | 2/3 | 66.67% | 57.74 | 3 | 3155 | 3.09 |
-| ToT (b = 1) | 0 | 0 | 0 | 0/3 | 0.00% | 0.00 | 39 | 6298 | 27.22 |
-| ToT (b = 2) | 0 | 0 | 0 | 0/3 | 0.00% | 0.00 | 60 | 9737 | 38.41 |
-| ToT (b = 3) | 0 | 0 | 0 | 0/3 | 0.00% | 0.00 | 81 | 13165 | 47.31 |
-| Hybrid (b = 1) | 0 | 0 | 0 | 0/3 | 0.00% | 0.00 | 24 | 4128 | 12.02 |
-| Hybrid (b = 2) | 0 | 0 | 0 | 0/3 | 0.00% | 0.00 | 30 | 5450 | 48.36 |
-
-We kept these results separate because both the model and puzzle changed. A single puzzle cannot establish which breadth works best across the dataset.
+Hybrid evaluation reduced the number of API calls from 11,375 to 4,497, a reduction of **60.47%**. The estimated cost decreased from $0.79 to $0.40. However, the hybrid method solved 170 of the 282 trials, compared with 183 for standard ToT at breadth 5. This represents a decrease of 4.61 percentage points in the success rate.
 
 ## 6. Discussion
 
-Our results differed from those of Yao et al. (2023). API limits and cost influenced our choice of Gemini over GPT-4, our sample size and how often we evaluated each candidate. We cannot isolate the effect of any one of these changes.
+Increasing the search breadth from 1 to 5 improved the success rate of Tree of Thoughts (ToT) from 58.16% to 64.89%. However, ToT still fell short of Chain of Thought (CoT), which solved 70.57% of trials. In 96 of the 99 failed trials at breadth 5, the model missed a useful first or second move. A wider search could only help when at least one of the proposed moves left a path to 24.
 
-Increasing the search breadth from 1 to 2 gave the model more paths to explore. Success rose from 0% to 44.44%, compared with 33.33% for CoT. However, all three CoT successes came from the same puzzle, and three of the four ToT successes came from one seed. These results give limited evidence about how the methods would perform on new puzzles.
+For example, on the first pass of puzzle 917, the model proposed five legal moves using 2, 4, 8 and 9. None could lead to 24. One opening it missed was 9 − 2 = 7, which would have allowed (7 − 4) × 8 = 24.
 
-Incorrect evaluations sometimes caused the search to discard promising paths. The hybrid method removed this source of error for two-number states. On rank 976 it reduced calls from 39 to 24 at breadth 1 and from 60 to 30 at breadth 2, a **50% reduction at breadth 2**. Neither version solved the puzzle at these breadths. Fewer calls also did not guarantee shorter response times. The model still had to propose useful operations and retain a solvable path earlier in the search.
+Zero-shot prompting achieved the highest overall success rate at 76.95%. However, in the 189 trials where both zero-shot IO and CoT returned answers, CoT solved 184 and zero-shot solved 176. CoT reached the 1,024-token limit without returning an answer more often than zero-shot did (78 trials compared with 46). This difference in completion rates helps explain why zero-shot led overall.
 
-With additional resources, we would test more puzzles, wider search breadths and repeated evaluations of each candidate using the same model throughout.
+The reasoning capabilities of modern LLMs may reduce the benefit of external search in some arithmetic problems. However, we tested only GPT-6 Luna. We cannot conclude that changes in model capabilities since the original study explain the performance of zero-shot prompting.
+
+Hybrid evaluation reduced API calls by 60.47% compared with standard ToT at breadth 5, but its success rate was 4.61 percentage points lower. In 108 of the 112 failed hybrid trials, the search had already lost every path to 24 before the two-number check could help. Because the two methods generated their own moves, we could not isolate the effect of the scoring rule.
+
+One difficulty was obtaining useful operations within the output limit. We disabled extra reasoning for move generation while retaining the default setting for the other requests. We also evaluated each intermediate candidate once, compared with three evaluations in the original study. These differences, together with the change from GPT-4 to GPT-6 Luna, make it difficult to isolate the cause of the difference in performance.
+
+The three repetitions cost approximately $1.82 in API usage. In future work, we would compare the methods using the same reasoning settings, increase the output limit and evaluate the same proposed moves using both scoring methods. This would help determine how much each change affects the results.
 
 ## 7. Reproduce it yourself
 
-### 7.1 Installation
+### 7.1 Offline replay
 
-Download [experiment.zip](experiment.zip), extract it and open a terminal in the extracted folder. We used Python 3.12.16 and Google GenAI 3.12.0.
+Extract [experiment.zip](experiment.zip) and open a terminal in its root folder. We used Python 3.12. The following commands replay the saved responses without an API key or new charges.
 
     python3 -m venv .venv
     source .venv/bin/activate
     python3 -m pip install -r requirements.txt
-
-### 7.2 Offline verification
-
     python3 -m unittest
-    python3 verify_saved.py --complete
-    python3 report_results.py
+    python3 replay_luna.py
+    python3 summarize_luna.py
+    python3 audit_fixed.py
+    python3 make_figures.py
 
-The replay checks 45 main trials and 24 supplementary trials against saved responses. It requires no API key. The final command rebuilds RESULTS.md.
+The replay checks prompts, answers, calls and scores for all 1,692 trials. The summary writes `results/luna94_fixed/RESULTS.md`. The audit counts where failed search paths became unsolvable.
 
-### 7.3 Live experiments
+### 7.2 Optional live run
 
-Use a separate extracted copy and rename its results folder to preserve the saved runs. Store your own Gemini key in a private .env file under GEMINI_API_KEY. Keep this file out of Git. Run the commands one at a time.
+A fresh run uses paid API credits. On macOS or Linux, use a separate extracted copy and store your OpenAI API key privately in `.env` as `OPENAI_API_KEY`. Rename the saved results directory before starting.
 
-    python3 run_comparison.py --gemini
-    python3 run_supplement.py
+    mv results/luna94_fixed results/saved_reference
+    python3 run_luna.py --live
 
-The first driver attempts all four puzzles. The published main tables use only the three ranks completed in the original run. The second driver tests rank 976 separately. At 4.3 seconds between requests, the 567 calls in the reported comparisons require roughly 41 minutes of pacing alone. A fresh run may take longer or span daily quota resets.
+The three passes took about 15 minutes with parallel requests. Runtime and cost depend on the account limits and responses. A new run can produce different answers.
 
-### 7.4 Code guide
+### 7.3 Code guide
 
-[Validation](validator.py) · [IO](io_baseline.py) · [CoT](cot_baseline.py) · [Tree search](tot.py) · [Hybrid scoring](hybrid.py)
+The archive contains `luna_client.py` for API settings, `luna_io_baseline.py` and `luna_cot_baseline.py` for prompting, `luna_tot.py` for the move proposal prompt and search, `hybrid.py` for exact scoring and `validator.py` for final validation.
 
 ## 8. References and AI use
 
@@ -274,4 +270,12 @@ Wei, J., Wang, X., Schuurmans, D., Bosma, M., Xia, F., Chi, E., Le, Q. V., & Zho
 
 Yao, S., Yu, D., Zhao, J., Shafran, I., Griffiths, T. L., Cao, Y., & Narasimhan, K. (2023). [Tree of thoughts: Deliberate problem solving with large language models](https://arxiv.org/abs/2305.10601v1). *arXiv*. [Code and puzzle data](https://github.com/princeton-nlp/tree-of-thought-llm).
 
-**AI use.** Gemini generated the experimental responses and evaluated intermediate states. ChatGPT assisted with understanding the methods, implementation guidance, debugging, experiment scripts, running and checking trials, drafting and editing the report, and preparing the website.
+OpenAI. (2026). *ChatGPT* [Large language model]. https://chatgpt.com/
+
+OpenAI. (2026). *GPT-6 Luna* [Large language model]. https://developers.openai.com/api/docs/models/gpt-6-luna
+
+### AI Use Declaration
+
+ChatGPT was used to facilitate understanding of the original paper, provide implementation guidance, assist with debugging, and improve the clarity of the report. The core algorithms were implemented by the author. ChatGPT also assisted with API integration, experiment automation, result verification and website preparation. OpenAI’s GPT-6 Luna was used as the language model for conducting the experiments.
+
+Specifically, ChatGPT generated the OpenAI client and scripts for running experiments, verifying results and producing figures. It also helped adapt the solvers, analyse the results and draft sections of the report.
