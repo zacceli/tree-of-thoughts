@@ -278,4 +278,4 @@ OpenAI. (2026). *GPT-6 Luna* [Large language model]. https://developers.openai.c
 
 ChatGPT was used to facilitate understanding of the original paper, provide implementation guidance, assist with debugging, and improve the clarity of the report. The core algorithms were implemented by the author. ChatGPT also assisted with API integration, experiment automation, result verification and website preparation. OpenAI’s GPT-6 Luna was used as the language model for conducting the experiments.
 
-Specifically, ChatGPT generated the OpenAI client and scripts for running experiments, verifying results and producing figures. It also helped adapt the solvers, analyse the results and draft sections of the report.
+Specifically, ChatGPT generated the OpenAI client and scripts for running experiments, verifying results and producing figures.
